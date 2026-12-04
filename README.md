@@ -1,5 +1,31 @@
 # RecoveryCode Vault：仅发布密文的恢复入口
 
+## 2026-12-05：全新正式restic-main已投入小规模双云试用
+
+本仓库现在还额外发布一份**独立的标准age密文**：
+docs/restic-main-20261205.age。它只封装全新官方Go restic v2
+正式云仓restic-main的随机密码及非敏感用途信息，并非旧vault.age的ZIP，
+也不复用早期本地候选restic六槽密码或旧PikPak v1恢复码。
+
+恢复网页现在允许在“历史ZIP金库”和“正式restic-main密码JSON”之间选择。
+网页不会主动上传私钥或解密内容；只有在用户主动选择解密并下载时，
+才会在当前设备得到包含**明文仓库密码**的JSON文件，必须安全保管，
+不可通过聊天、普通云盘明文分享或公开Issue传播。
+
+实际验收：新正式仓只在PikPak执行一次原版Go restic init，
+iCloud复制相同仓的加密对象。PikPak首次真实项目README备份与
+iCloud副本独立check --read-data及restore --verify通过，
+其后同一文件第二次增量的主仓Data Blob没有重新上传；
+一次副本同步暂时失败已经通过安全补镜像恢复，再次独立恢复SHA256一致。
+因此可以在**保留原件**的前提下开始小规模正式试用，
+但还没有备份全部真实P30/P40目录，不能删除唯一原件。
+
+新age密文在Cloudflare Static与GitHub Raw已分别验证HTTP200和
+SHA256与本地一致。GitHub Pages部署暂时失败/网页404，已单列故障事项，
+但GitHub Raw中密文本身仍可访问。重要安全边界：现有两把age身份都在
+**当前Windows机器上**测试解密通过，尚未在iPhone或另一台独立设备
+完成Cloudflare Access身份领取和实际恢复，所以不能声称异机灾备验收完成。
+
 本仓库不是任何人的私密恢复码仓库；公开仓只包含静态前端程序、标准 age 密文和安全部署文件，不包含私钥、恢复码明文或明文文件名。
 
 ## 为什么单独新建？
