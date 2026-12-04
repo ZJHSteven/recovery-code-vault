@@ -158,6 +158,29 @@ def can_open(slot: str, repo: str) -> bool:
         return False
 
 
+def verify_icloud_six() -> None:
+    """只读证明iCloud副本有六个可用槽，不依赖主PikPak上的私钥路径。"""
+    from urllib.request import urlopen
+    config = fixed_config()
+    repo = config["replicaRest"]
+    # 镜像器可能回报成功但其中一个Key对象还处于云目录最终一致性窗口。
+    # 先核对密文Config指纹与本地已固定的正式仓完全一致。
+    with urlopen(repo + "config", timeout=50) as response:
+        cipher = response.read(65537)
+    if hashlib.sha256(cipher).hexdigest() != config["encryptedConfigSha256"]:
+        raise RuntimeError("iCloud的加密Config指纹不等于正式仓，禁止称镜像成功")
+    with urlopen(repo + "keys/", timeout=50) as response:
+        key_listing = json.loads(response.read())
+    if not isinstance(key_listing, list) or len(key_listing) != 6:
+        raise RuntimeError("iCloud正式仓还没有完整的六个Key文件")
+    statuses = {name: can_open(name, "rest:" + repo) for name in SLOTS}
+    for name, valid in statuses.items():
+        print(f"FORMAL_ICLOUD_KEY_{name}={'PASS' if valid else 'FAILED'}", flush=True)
+    if not all(statuses.values()):
+        raise RuntimeError("iCloud尚不能用全部六个独立密码打开正式仓")
+    print("FORMAL_ICLOUD_SIX_KEY_RECOVERY_VERIFIED=true")
+
+
 def enroll_primary() -> None:
     c = assert_primary_repo_matches()
     repo = "rest:" + c["primaryRest"]
@@ -270,6 +293,7 @@ def main() -> None:
     mode.add_argument("--test-stdin", action="store_true", help="只在合成临时仓检测Go restic安全stdin添加Key")
     mode.add_argument("--enroll-primary", action="store_true", help="主云正式仓依次key add，并逐一验证；不自动删除")
     mode.add_argument("--verify-primary", action="store_true", help="只读验证六槽是否能打开正式主云")
+    mode.add_argument("--verify-icloud", action="store_true", help="从iCloud镜像独立验证六槽")
     mode.add_argument("--write-apple-downloads", action="store_true", help="生成一份明文供手动贴入Apple Passwords")
     mode.add_argument("--emit-for-restic", action="store_true", help="仅供原版Go restic捕获stdout")
     parser.add_argument("--slot", choices=SLOTS, help="在emit-for-restic时指定槽名")
@@ -291,6 +315,8 @@ def main() -> None:
             print(f"FORMAL_PRIMARY_KEY_{n}={'PASS' if ok else 'NOT_YET'}")
         if not all(statuses.values()):
             raise SystemExit("正式云仓六槽未完全可解锁")
+    elif args.verify_icloud:
+        verify_icloud_six()
     elif args.write_apple_downloads:
         write_apple_downloads()
 
