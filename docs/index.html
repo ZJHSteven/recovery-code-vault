@@ -3,50 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark light">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <title>Recovery Vault · 离线优先的加密恢复金库</title>
-  <link rel="stylesheet" href="./style.css">
-  <script src="./decrypt.js" defer></script>
+  <meta name="robots" content="noindex,nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; form-action https://vault-recovery.zjhstudio.com; base-uri 'none'; frame-ancestors 'none'">
+  <link rel="stylesheet" href="./simple.css">
+  <title>冷备恢复</title>
 </head>
 <body>
-  <main class="layout">
-    <div class="eyebrow">RECOVERY VAULT / AGE V1</div>
-    <h1>加密恢复金库</h1>
-    <p class="intro">恢复资料始终以 <strong>age 标准加密文件</strong>存放。这个页面只提供本地浏览器解密功能，服务器不持有你的解密密钥。</p>
-    <section class="panel">
-      <h2>1. 选择密文来源</h2>
-      <p>可以选择旧恢复金库或全新正式 <code>restic-main</code> 仓库的独立加密密码档案；二者使用标准 age 加密，但仓库密码互不通用。离线时也可以选择保存过的 .age 文件。</p>
-      <label for="remoteArchive">站点上的加密恢复档案</label>
-      <select id="remoteArchive">
-        <option value="vault.age">历史恢复金库（ZIP）</option>
-        <option value="restic-main-20261205.age">正式restic-main（密码JSON）</option>
-      </select>
-      <label class="upload">可选：从本地选择 <code>.age</code> 密文文件
-        <input id="encryptedFile" type="file" accept=".age,application/octet-stream">
-      </label>
-      <div id="sourceLabel" class="hint">尚未选择本地文件，将使用当前站点的密文</div>
-    </section>
-    <section class="panel">
-      <h2>2. 输入独立保存的身份密钥</h2>
-      <p>在 Apple 密码、可信离线介质或受保护的恢复渠道找到 <code>AGE-SECRET-KEY-…</code>。<strong>Passkey 认证本身不等于解密密钥</strong>，不能凭登录本网站直接获取明文。</p>
-      <p>已设置 Cloudflare Access 恢复通道：
-        <a href="https://vault-recovery.zjhstudio.com/v1/recovery-vault-identity" referrerpolicy="no-referrer">经本人身份验证领取 age 身份</a>。
-        授权后页面返回 JSON，复制其中的 <code>identity</code> 字段，再粘贴到下方。请务必同时在 Apple 密码或离线介质另存独立身份，避免单一云平台故障。
-      </p>
-      <label for="identity">age 身份密钥</label>
-      <textarea id="identity" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="粘贴你自己持有的 age 身份密钥"></textarea>
-      <button id="recover" type="button">在本地解密所选恢复档案</button>
-      <p id="status" role="status" aria-live="polite"></p>
-    </section>
-    <section class="notes">
-      <h2>安全与恢复说明</h2>
-      <p>本页面无分析脚本、无第三方字体或 CDN、无服务端上传接口。浏览器只从当前站点读取静态加密文件。解密所得ZIP或正式密码JSON均包含敏感凭据；请不要分享到公开网站、聊天或云端明文目录，恢复完成后妥善清理临时下载文件。</p>
-      <p>同一份密文可复制到不同托管位置，但<strong>仅重复复制密文不能代替独立保存解密密钥</strong>。请同时保留跨设备有效的身份密钥和离机备份。</p>
-    </section>
-    <footer>使用标准 age 文件格式；应用代码可独立保存，恢复不依赖本站持续在线。</footer>
+  <main>
+    <h1>冷备恢复</h1>
+    <p>通过 Passkey 或 GitHub 登录后查看恢复密码。</p>
+    <form method="get" action="https://vault-recovery.zjhstudio.com/">
+      <button type="submit">查看恢复密码</button>
+    </form>
+    <a class="secondary" href="./offline.html">离线恢复</a>
   </main>
 </body>
 </html>
-

@@ -1,0 +1,10 @@
+:root {color-scheme:dark light}
+* {box-sizing:border-box}
+body {margin:0;min-height:100dvh;display:grid;place-items:center;background:#101319;color:#f6f7fb;font:16px system-ui,-apple-system,sans-serif}
+main {width:min(90vw,400px);border-radius:20px;border:1px solid #363e49;background:#1b2028;padding:32px 24px;text-align:center}
+h1 {font-size:24px;margin:0 0 18px}
+p {font-size:14px;line-height:1.7;color:#bac1cf;margin:0 0 26px}
+button {font:inherit;font-weight:600;width:100%;padding:15px 8px;border:0;border-radius:12px;background:#f0f2f6;color:#15171c;cursor:pointer}
+button:hover {background:#fff}
+.secondary {display:inline-block;margin-top:28px;color:#9ba6ba;font-size:13px;text-decoration:none}
+.secondary:hover {text-decoration:underline}
