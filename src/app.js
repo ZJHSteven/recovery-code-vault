@@ -9,6 +9,7 @@ const recoverButton = document.querySelector("#recover");
 const status = document.querySelector("#status");
 const filePicker = document.querySelector("#encryptedFile");
 const sourceLabel = document.querySelector("#sourceLabel");
+const remoteArchive = document.querySelector("#remoteArchive");
 
 function setStatus(message, error = false) {
   status.textContent = message;
@@ -16,14 +17,19 @@ function setStatus(message, error = false) {
 }
 
 // 若用户选择了本地密文，就根本不访问云端；
-// 否则只从当前站点同源读取vault.age，不使用跨域CDN。
+// 否则只从当前站点同源读取用户明确选择的两种静态age密文，不使用跨域CDN。
+// 固定的枚举名单禁止把可控输入拼成任意fetch URL。
 async function readEncryptedFile() {
   if (filePicker.files?.length) {
     sourceLabel.textContent = "选择的本地加密文件";
     return new Uint8Array(await filePicker.files[0].arrayBuffer());
   }
-  sourceLabel.textContent = "当前站点提供的加密文件";
-  const response = await fetch(new URL("./vault.age", location.href), {
+  const allowed = new Set(["vault.age", "restic-main-20261205.age"]);
+  if (!allowed.has(remoteArchive.value)) {
+    throw new Error("恢复材料未列在允许的公开密文列表");
+  }
+  sourceLabel.textContent = "当前站点提供的加密文件：" + remoteArchive.value;
+  const response = await fetch(new URL("./" + remoteArchive.value, location.href), {
     cache: "no-store",
     credentials: "omit",
     redirect: "error",
@@ -51,26 +57,47 @@ async function recover() {
     const decoder = new Decrypter();
     decoder.addIdentity(identity);
     const output = await decoder.decrypt(encrypted);
-    const zip = typeof output === "string"
+    const bytes = typeof output === "string"
       ? new TextEncoder().encode(output)
       : output;
-    if (!(zip instanceof Uint8Array) || zip.length < 4 ||
-        zip[0] !== 0x50 || zip[1] !== 0x4b) {
-      throw new Error("已解密数据不是预期的 ZIP 恢复归档");
+    if (!(bytes instanceof Uint8Array) || bytes.length < 4) {
+      throw new Error("解密得到的恢复档案过短");
+    }
+    // 原有vault.age解出ZIP；新restic-main密文单独解出JSON。
+    // 类型来自解密后的内容校验，而不是相信用户选项或HTTP响应头。
+    // 不将JSON/密码写入Console、Storage、Cookie或POST请求。
+    const isZip = bytes[0] === 0x50 && bytes[1] === 0x4b;
+    let filename = "recovery-vault.zip";
+    let mime = "application/zip";
+    if (!isZip) {
+      // TextDecoder fatal要求内容是有效UTF8；严格校验新仓格式与密码形态。
+      const decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      const data = JSON.parse(decoded);
+      if (data?.format !== "ppdvault-formal-restic-main-v1" ||
+          data?.repository_name !== "restic-main" ||
+          typeof data.password !== "string" ||
+          !data.password.startsWith("rvmain26-") ||
+          data.password.length < 60) {
+        throw new Error("不是可信格式的正式restic-main恢复档案");
+      }
+      filename = "restic-main-recovery.json";
+      mime = "application/json";
     }
     const objectUrl = URL.createObjectURL(
-      new Blob([zip], { type: "application/zip" })
+      new Blob([bytes], { type: mime })
     );
     const link = document.createElement("a");
     link.href = objectUrl;
-    link.download = "recovery-vault.zip";
+    link.download = filename;
     document.body.append(link);
     link.click();
     link.remove();
     // 浏览器下载已触发后立即撤销临时对象链接。
     setTimeout(() => URL.revokeObjectURL(objectUrl), 3000);
     keyInput.value = "";
-    setStatus("解密成功。已在本机生成 ZIP 文件，请在可信设备查看内容。");
+    setStatus(isZip
+      ? "已在当前设备生成恢复ZIP；请在可信设备查看并妥善保存。"
+      : "已生成正式restic-main的恢复JSON，其中包含仓库密码明文；仅保存在可信设备，完成恢复后妥善清理下载副本。");
   } catch {
     // 不回显age库原始异常对象，防止浏览器控制台和界面泄露意外密钥内容。
     setStatus("解密失败：请核对身份密钥是否属于此金库，或密文是否完整。", true);

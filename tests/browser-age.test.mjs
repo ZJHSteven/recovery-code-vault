@@ -30,5 +30,8 @@ test("公开静态HTML严格限制第三方请求且不嵌入密钥", () => {
   assert.doesNotMatch(app, /\blocalStorage\b\s*\./);
   assert.doesNotMatch(app, /\bconsole\.log\s*\(/);
   assert.doesNotMatch(app, /\bmethod:\s*["']POST/);
+  assert.match(html, /restic-main-20261205\.age/);
+  assert.match(app, /ppdvault-formal-restic-main-v1/);
+  assert.match(app, /new Set\(\["vault\.age", "restic-main-20261205\.age"\]\)/);
 });
 
