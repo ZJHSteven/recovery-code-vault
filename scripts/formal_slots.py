@@ -29,6 +29,7 @@ from pathlib import Path
 import secrets
 import subprocess
 import sys
+import time
 from typing import Any
 
 from recovery_provision import dpapi_protect, dpapi_unprotect
@@ -113,11 +114,27 @@ def fixed_config() -> dict[str, Any]:
 def assert_primary_repo_matches() -> dict[str, Any]:
     c = fixed_config()
     from urllib.request import urlopen
+    from urllib.error import HTTPError, URLError
     # 只读取不可变的加密Config正文，确认是同一仓。不会尝试创建新云目录。
-    with urlopen(c["primaryRest"] + "config", timeout=60) as response:
-        data = response.read(65537)
-        if response.status != 200 or not 64 <= len(data) <= 65536:
-            raise RuntimeError("主云加密Config不可用或异常")
+    # PikPak控制面偶发502，只有GET才允许有限重查；
+    # 禁止将此逻辑用于Key add、上传或删除等具有副作用的请求。
+    data = None
+    for attempt in range(5):
+        try:
+            with urlopen(c["primaryRest"] + "config", timeout=40) as response:
+                candidate = response.read(65537)
+                if response.status != 200 or not 64 <= len(candidate) <= 65536:
+                    raise RuntimeError("主云加密Config不完整")
+                data = candidate
+                break
+        except (HTTPError, URLError, TimeoutError) as exc:
+            if isinstance(exc, HTTPError) and exc.code not in (429, 500, 502, 503, 504):
+                raise RuntimeError("主云加密Config返回非暂时性HTTP错误") from None
+            if attempt == 4:
+                raise RuntimeError("主云加密Config只读重试耗尽") from None
+            time.sleep(min(2 ** attempt, 8))
+    if data is None:
+        raise RuntimeError("无法读取正式加密Config")
     if hashlib.sha256(data).hexdigest() != c["encryptedConfigSha256"]:
         raise RuntimeError("主云加密Config指纹不符，禁止向其他仓写Key")
     r = run_restic(["-r", "rest:" + c["primaryRest"], "cat", "config"], timeout=80)
@@ -219,8 +236,29 @@ def write_apple_downloads() -> None:
         os.fsync(fd)
     finally:
         os.close(fd)
+    # Downloads通常继承用户目录ACL，明文密码是用户明确要求的临时导入文件。
+    # 主动移除继承权限，仅向当前Windows用户SID追加文件读写许可；
+    # 一旦权限加固失败，就立刻清除导入文件并报错，避免继续留明文。
+    try:
+        identity = subprocess.run(
+            ["whoami", "/user", "/fo", "csv", "/nh"],
+            capture_output=True, check=True, timeout=15)
+        import csv
+        sid = next(csv.reader(identity.stdout.decode("utf-8-sig").splitlines()))[1]
+        if not sid.startswith("S-1-"):
+            raise RuntimeError("无法确认当前Windows用户SID")
+        first = subprocess.run(["icacls", str(dest), "/inheritance:r"],
+                               capture_output=True, timeout=15)
+        second = subprocess.run(["icacls", str(dest), "/grant:r", "*" + sid + ":(R,W)"],
+                                capture_output=True, timeout=15)
+        if first.returncode != 0 or second.returncode != 0:
+            raise RuntimeError("明文导入文件访问控制权限加固失败")
+    except Exception:
+        dest.unlink(missing_ok=True)
+        raise
     print("APPLE_PASSWORDS_IMPORT_FILE_CREATED=true")
     print("APPLE_PASSWORDS_IMPORT_FILE_PATH=" + str(dest))
+    print("APPLE_PASSWORDS_IMPORT_FILE_ONLY_CURRENT_USER_ACL=true")
     print("APPLE_PASSWORDS_IMPORT_FILE_IS_TEMPORARY_PLAINTEXT=true")
     print("APPLE_PASSWORDS_KEY_NOT_PRINTED=true")
 
