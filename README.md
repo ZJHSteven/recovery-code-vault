@@ -2,6 +2,34 @@
 
 ## 2026-12-05：全新正式restic-main已投入小规模双云试用
 
+### 正式仓六槽与极简Passkey登录（当晚验收补充）
+
+当前PikPak+iCloud上的正式restic-main**已实际补齐六个独立Key**：
+local、apple-passwords、cloudflare-access、github-vault、offline-usb、
+emergency-print；原版Go restic分别从两朵云用六个不同密码逐一解锁成功，
+并以新的github-vault密码从iCloud独立恢复真实项目README文件且SHA256一致。
+这些不是以前仅用于本地候选仓restic-unified的旧六份密码。
+
+极简入口现在是：https://vault-recovery.zjhstudio.com/
+通过Cloudflare Access的本人GitHub或Passkeys登录后，由受保护Worker
+从Cloudflare Secrets Store读取cloudflare-access独立Key并直接显示，
+无需手工输入age身份、选择文件或解密JSON。静态站只是一个简洁的跳转入口，
+**不存储也不会显示明文**；原age离线解密器仍在offline.html。
+匿名HTTP访问会被Access重定向；尚需用户在iPhone实际注册和验证Passkey。
+
+GitHub Vault槽的独立密文位于docs/restic-main-github-vault-20261205.age，
+GitHub Raw与Cloudflare Static内容SHA256一致，两份age身份在本机
+分别成功解密。但age身份尚未真正独立离机保存，所以“GitHub可存密文”
+不等于“手机丢了电脑坏了也能独立从GitHub恢复”。
+
+Apple Passwords临时导入文件保存在Windows Downloads并缩紧ACL，
+同步留存到DevSpace Secrets；用户手动录入iPhone的「密码」App并确认后，
+必须清理Downloads中的临时明文副本。offline-usb与emergency-print
+暂时仅有DPAPI加密的本机副本，待离机存储和打印验收。
+
+旧本地候选restic-unified经确认没有任何Data/Snapshots后已删除；
+真实旧v1默认仓仍有历史快照/数据Pack，不能在尚未覆盖前删除。
+
 本仓库现在还额外发布一份**独立的标准age密文**：
 docs/restic-main-20261205.age。它只封装全新官方Go restic v2
 正式云仓restic-main的随机密码及非敏感用途信息，并非旧vault.age的ZIP，
